@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "927135436063",
+    "firebase_url": "https://iot-final-project-c7cba-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "iot-final-project-c7cba",
+    "storage_bucket": "iot-final-project-c7cba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:927135436063:android:a9bfc3f65ea43acd73f42a",
+        "android_client_info": {
+          "package_name": "com.example.smart_garage_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDPM17uU9OBkEtKIs1QeNCncoVyzzfo2jk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

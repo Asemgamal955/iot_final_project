@@ -1,0 +1,6 @@
+{
+  "slots_module": { "status": { "state": "not_configured" } },
+  "gate_module": { "status": { "state": "not_configured" }, "settings": { "autoMode": false } },
+  "safety_module": { "status": { "state": "not_configured" } },
+  "lighting_module": { "status": { "state": "not_configured" }, "settings": { "autoLight": false } }
+}

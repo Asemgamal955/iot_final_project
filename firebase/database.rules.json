@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "devices": {
+      ".read": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43'"
+    },
+    "simulation": {
+      ".read": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43'"
+    }
+  }
+}

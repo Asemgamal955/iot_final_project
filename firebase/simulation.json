@@ -1,0 +1,8 @@
+{
+  "slot1_occupied": false,
+  "slot2_occupied": false,
+  "slot3_occupied": false,
+  "gate_status": "closed",
+  "light_on": false,
+  "fire_alert": false
+}

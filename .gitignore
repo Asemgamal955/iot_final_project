@@ -1,0 +1,38 @@
+# Downloaded SDKs and installers (each developer installs their own).
+/flutter/
+/android-studio/
+/android-studio-*.exe
+/android-studio-*.zip
+/android.zip
+/flutter_windows_*.zip
+
+# Generated Flutter, Dart, Android and IDE files.
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/build/
+**/coverage/
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/.idea/
+*.iml
+.vscode/
+
+# Logs and operating system files.
+*.log
+firebase-debug.log.*
+.DS_Store
+Thumbs.db
+
+# Local credentials and signing material.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+*service-account*.json
+*serviceAccount*.json

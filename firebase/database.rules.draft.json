@@ -1,0 +1,46 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "devices": {
+      ".read": "auth != null && (auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' || auth.uid === '__REPLACE_WITH_DEVICE_UID__')",
+      "$module": {
+        "sensors": {
+          ".write": "auth != null && auth.uid === '__REPLACE_WITH_DEVICE_UID__'"
+        },
+        "status": {
+          ".write": "auth != null && auth.uid === '__REPLACE_WITH_DEVICE_UID__'"
+        }
+      },
+      "gate_module": {
+        "settings": {
+          "autoMode": {
+            ".write": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' && newData.exists()",
+            ".validate": "newData.isBoolean()"
+          },
+          "detectDistance": {
+            ".write": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' && newData.exists()",
+            ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 300"
+          }
+        }
+      },
+      "lighting_module": {
+        "settings": {
+          "autoLight": {
+            ".write": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' && newData.exists()",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "commands": {
+          "light": {
+            ".write": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' && newData.exists()",
+            ".validate": "newData.isBoolean()"
+          }
+        }
+      }
+    },
+    "simulation": {
+      ".read": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43'"
+    }
+  }
+}
