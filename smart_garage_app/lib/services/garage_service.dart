@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import '../models/reading.dart';
 import '../models/schedule.dart';
+import '../models/sensor_sample.dart';
 import 'auth_service.dart';
 
 class PermissionDeniedException implements Exception {
@@ -24,6 +25,9 @@ abstract class GarageService {
   Stream<List<Schedule>> watchSchedules();
   Future<void> saveSchedule(Schedule s);
   Future<void> deleteSchedule(String id);
+  Stream<List<SensorSample>> watchSensorHistory();
+  Stream<Map<String, Object>?> watchLightSchedule();
+  Future<void> saveLightSchedule({required bool enabled, required int startMinute, required int endMinute});
 }
 
 class FirebaseGarageService implements GarageService {
@@ -37,10 +41,70 @@ class FirebaseGarageService implements GarageService {
       _database.ref(path).onValue.map((event) => event.snapshot.value);
 
   @override
+  Stream<List<SensorSample>> watchSensorHistory() =>
+      _database.ref('history/samples').onValue.map((event) {
+        final value = event.snapshot.value;
+        final Iterable<Object?> values = value is Map ? value.values : value is List ? value : const [];
+        final cutoff = DateTime.now().subtract(const Duration(hours: 2));
+        final samples = values.map(SensorSample.fromValue).whereType<SensorSample>()
+            .where((sample) => sample.time.isAfter(cutoff)).toList();
+        samples.sort((a, b) => a.time.compareTo(b.time));
+        return samples;
+      });
+
+  @override
+  Stream<Map<String, Object>?> watchLightSchedule() =>
+      _database.ref('schedules/lights').onValue.map((event) {
+        final value = event.snapshot.value;
+        if (value is! Map || value['enabled'] is! bool ||
+            value['startMinute'] is! int || value['endMinute'] is! int) return null;
+        return {'enabled': value['enabled'] as bool,
+          'startMinute': value['startMinute'] as int, 'endMinute': value['endMinute'] as int};
+      });
+
+  @override
+  Future<void> saveLightSchedule({required bool enabled, required int startMinute, required int endMinute}) async {
+    if (!AuthService.instance.isAdmin) throw const PermissionDeniedException();
+    if (startMinute < 0 || startMinute >= 1440 || endMinute < 0 || endMinute >= 1440 || startMinute == endMinute) {
+      throw ArgumentError('Choose different valid start and end times.');
+    }
+    final connected = await _database.ref('.info/connected').onValue.first.timeout(const Duration(seconds: 5));
+    if (connected.snapshot.value != true) throw StateError('The app is offline.');
+    await _database.ref('schedules/lights').set({
+      'enabled': enabled, 'startMinute': startMinute, 'endMinute': endMinute,
+    });
+  }
+
+  @override
   Future<void> write(String path, Object value) async {
-    // Do not send persistent commands until device-side expiry and safety
-    // handling are implemented and the database rules permit writes.
-    throw UnsupportedError('Device controls are not configured yet.');
+    if (!AuthService.instance.isAdmin) throw const PermissionDeniedException();
+    final connected = await _database.ref('.info/connected').onValue.first
+        .timeout(const Duration(seconds: 5));
+    if (connected.snapshot.value != true) throw StateError('The app is offline.');
+    if (path == 'devices/lighting_module/commands/light' && value is bool) {
+      await _database.ref(path).set(value);
+      return;
+    }
+    if (path == 'devices/gate_module/settings/detectDistance' && value is num && value >= 3 && value <= 100) {
+      await _database.ref(path).set(value);
+      return;
+    }
+    if (path == 'devices/temperature_module/settings/thresholdC' && value is num && value >= 30 && value <= 100) {
+      await _database.ref(path).set(value);
+      return;
+    }
+    if (path == 'devices/gate_module/commands/manualRequest' && (value == 'OPEN' || value == 'CLOSE')) {
+      final ref = _database.ref(path);
+      final id = ref.push().key;
+      if (id == null) throw StateError('Could not create a request.');
+      final offset = await _database.ref('.info/serverTimeOffset').onValue.first
+          .timeout(const Duration(seconds: 5));
+      if (offset.snapshot.value is! num) throw StateError('Server time is unavailable.');
+      final now = DateTime.now().millisecondsSinceEpoch + (offset.snapshot.value as num).toInt();
+      await ref.set({'id': id, 'action': value, 'expiresAt': now + 12000});
+      return;
+    }
+    throw UnsupportedError('This control is not configured yet.');
   }
 
   @override
@@ -59,6 +123,13 @@ class FirebaseGarageService implements GarageService {
 }
 
 class FakeGarageService implements GarageService {
+  @override
+  Stream<List<SensorSample>> watchSensorHistory() => Stream.value(const []);
+  @override
+  Stream<Map<String, Object>?> watchLightSchedule() => Stream.value(null);
+  @override
+  Future<void> saveLightSchedule({required bool enabled, required int startMinute, required int endMinute}) async =>
+      throw UnsupportedError('Schedule simulation is not available.');
   void _requireAdmin() {
     if (!AuthService.instance.isAdmin) throw const PermissionDeniedException();
   }

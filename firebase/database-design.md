@@ -1,5 +1,9 @@
 # Smart Garage database design (draft)
 
+This is an earlier design draft. The current integration contract and its
+limitations are documented in `../hardware/smart_garage/README.md` and the
+locally tested and deployed rules in `database.rules.json`.
+
 `simulation` contains test data only; never connect it to actuators.
 
 Use `/devices` for live data. These names match the Flutter prototype's logical

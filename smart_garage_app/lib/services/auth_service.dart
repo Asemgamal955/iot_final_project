@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'push_service.dart';
 
 abstract class AuthService {
   // Later: AuthService.instance = FirebaseAuthService();
@@ -17,9 +18,8 @@ class FirebaseAuthService implements AuthService {
   @override
   Stream<String?> get userChanges => _auth.authStateChanges().map((user) => user?.email);
 
-  // Roles have not been configured; hide the optional admin features.
   @override
-  bool get isAdmin => false;
+  bool get isAdmin => _auth.currentUser?.uid == 'VNNMaIoHyVejWzGaBXghWXQO2Zy2';
 
   @override
   Future<void> login(String email, String password) async {
@@ -27,7 +27,10 @@ class FirebaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> logout() => _auth.signOut();
+  Future<void> logout() async {
+    await PushService.instance.unregister();
+    await _auth.signOut();
+  }
 }
 
 class FakeAuthService implements AuthService {

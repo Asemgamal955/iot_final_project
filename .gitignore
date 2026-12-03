@@ -1,6 +1,9 @@
 # Downloaded SDKs and installers (each developer installs their own).
 /flutter/
 /android-studio/
+/android-sdk/
+/.firebase-test-deps/
+**/node_modules/
 /android-studio-*.exe
 /android-studio-*.zip
 /android.zip
@@ -36,3 +39,4 @@ Thumbs.db
 *.keystore
 *service-account*.json
 *serviceAccount*.json
+/hardware/smart_garage/config.h

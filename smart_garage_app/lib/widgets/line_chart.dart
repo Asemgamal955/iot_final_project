@@ -8,6 +8,7 @@ class LineChart extends StatelessWidget {
   final Color color;
   final double? threshold;
   final double height;
+  final double? minValue, maxValue;
 
   const LineChart({
     super.key,
@@ -15,6 +16,8 @@ class LineChart extends StatelessWidget {
     required this.color,
     this.threshold,
     this.height = 140,
+    this.minValue,
+    this.maxValue,
   });
 
   @override
@@ -28,6 +31,8 @@ class LineChart extends StatelessWidget {
           values: values,
           color: color,
           threshold: threshold,
+          minValue: minValue,
+          maxValue: maxValue,
           gridColor: cs.outlineVariant,
           textColor: cs.onSurfaceVariant,
           thresholdColor: cs.error,
@@ -41,6 +46,7 @@ class _LinePainter extends CustomPainter {
   final List<double> values;
   final Color color, gridColor, textColor, thresholdColor;
   final double? threshold;
+  final double? minValue, maxValue;
 
   _LinePainter({
     required this.values,
@@ -49,6 +55,8 @@ class _LinePainter extends CustomPainter {
     required this.textColor,
     required this.thresholdColor,
     this.threshold,
+    this.minValue,
+    this.maxValue,
   });
 
   void _label(Canvas canvas, String text, Offset offset) {
@@ -70,6 +78,8 @@ class _LinePainter extends CustomPainter {
     // Value range (include the threshold so its line is always visible)
     var minV = values.reduce(math.min);
     var maxV = values.reduce(math.max);
+    if (minValue != null) minV = minValue!;
+    if (maxValue != null) maxV = maxValue!;
     if (threshold != null) {
       minV = math.min(minV, threshold!);
       maxV = math.max(maxV, threshold!);

@@ -2,26 +2,37 @@ import 'package:flutter/material.dart';
 import '../widgets/live_value.dart';
 import '../widgets/section_card.dart';
 
-// Online if the module reported within the last 15 seconds
-bool isOnline(Object lastSeen) {
-  if (lastSeen is! int) return false;
-  final age = DateTime.now().millisecondsSinceEpoch - lastSeen;
-  return age >= 0 && age <= 15000;
+// Allow for the ESP32 to upload the four modules over a slow connection.
+bool isOnline(Object lastSeen, {num serverOffsetMs = 0, int? nowMs}) {
+  if (lastSeen is! num) return false;
+  final age = (nowMs ?? DateTime.now().millisecondsSinceEpoch) + serverOffsetMs - lastSeen;
+  return age >= -5000 && age <= 45000;
 }
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
-  Widget _statusChip(String label, String module) => LiveValue(
-        path: 'devices/$module/status/lastSeen',
-        builder: (v) {
-          final on = isOnline(v);
-          return Chip(
-            avatar: Icon(Icons.circle,
-                size: 12, color: on ? Colors.green : Colors.red),
-            label: Text('$label: ${on ? "Online" : "Offline"}'),
-          );
-        },
+  Widget _statusChip(String label, String module) => StreamBuilder<int>(
+        stream: Stream.periodic(const Duration(seconds: 5), (i) => i),
+        builder: (context, _) => LiveValue(
+          path: '.info/connected',
+          builder: (connected) {
+            if (connected != true) return Chip(label: Text('$label: Connection lost'));
+            return LiveValue(
+              path: '.info/serverTimeOffset',
+              builder: (offset) => LiveValue(
+                path: 'devices/$module/status/lastSeen',
+                builder: (v) {
+                  final on = isOnline(v, serverOffsetMs: offset is num ? offset : 0);
+                  return Chip(
+                    avatar: Icon(Icons.circle, size: 12, color: on ? Colors.green : Colors.red),
+                    label: Text('$label: ${on ? "Online" : "Offline"}'),
+                  );
+                },
+              ),
+            );
+          },
+        ),
       );
 
   Widget _slotTile(String name, bool occupied) {
@@ -78,6 +89,7 @@ class DashboardScreen extends StatelessWidget {
           _statusChip('Slots', 'slots_module'),
           _statusChip('Gate', 'gate_module'),
           _statusChip('Safety', 'safety_module'),
+          _statusChip('Temperature', 'temperature_module'),
           _statusChip('Lights', 'lighting_module'),
         ]),
       ),
@@ -90,7 +102,10 @@ class DashboardScreen extends StatelessWidget {
           builder: (data) {
             final m = data as Map;
             final slots = ['slot1', 'slot2', 'slot3'];
-            final free = slots.where((k) => m[k] != true).length;
+            if (slots.any((k) => m[k] is! bool)) {
+              return const Text('Parking status unavailable');
+            }
+            final free = slots.where((k) => m[k] == false).length;
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Text('$free of ${slots.length} free', style: text.titleLarge),
@@ -120,23 +135,37 @@ class DashboardScreen extends StatelessWidget {
       ),
 
       SectionCard(
-        title: 'Smoke level',
-        icon: Icons.cloud,
+        title: 'Temperature',
+        icon: Icons.thermostat,
         child: LiveValue(
-          path: 'devices/safety_module/sensors/smoke',
+          path: 'devices/temperature_module/status',
           builder: (v) {
-            final smoke = (v as num).toDouble();
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${smoke.round()}', style: text.headlineMedium),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: (smoke / 800).clamp(0.0, 1.0).toDouble(),
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ]);
+            if (v is! Map || v['valid'] != true || v['temperatureC'] is! num) {
+              return const Text('Temperature unavailable');
+            }
+            final temperature = (v['temperatureC'] as num).toDouble();
+            return Text('${temperature.toStringAsFixed(1)} °C${v['high'] == true ? ' — above threshold' : ''}',
+                style: text.titleLarge);
           },
         ),
+      ),
+      SectionCard(
+        title: 'Gas sensor',
+        icon: Icons.cloud,
+        child: LiveValue(
+          path: 'devices/safety_module/sensors/fireAlert',
+          builder: (v) => Text(v == true ? 'Gas detected' : 'No gas alert', style: text.titleLarge),
+        ),
+      ),
+      SectionCard(
+        title: 'Gate', icon: Icons.door_sliding,
+        child: LiveValue(path: 'devices/gate_module/status/position',
+          builder: (v) => Text('Commanded position: $v')),
+      ),
+      SectionCard(
+        title: 'Lighting', icon: Icons.lightbulb,
+        child: LiveValue(path: 'devices/lighting_module/status/lightOn',
+          builder: (v) => Text(v == true ? 'On' : 'Off')),
       ),
     ]);
   }

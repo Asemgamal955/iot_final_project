@@ -1,0 +1,236 @@
+#include <ESP32Servo.h>
+
+// --- Pin Definitions ---
+const int SERVO_PIN     = 27;
+const int TRIG_PIN      = 14;
+const int ECHO_PIN      = 13;
+const int PIR_PIN       = 35;
+const int GAS_D0_PIN    = 4;  // MH-MQ Digital Out (D0) on D4
+const int BUZZER_PIN    = 18; // Active Buzzer (+) on D18
+const int RED_LED_PIN   = 15; // Red Status LED (Garage FULL) on D15
+const int GREEN_LED_PIN = 2;  // Green Status LED (Space AVAILABLE) on D2
+
+// Change to HIGH if your MH-MQ D0 LED turns ON when gas is detected
+const int GAS_TRIGGER_STATE = LOW;
+
+// 5 Ceiling LEDs (First #1 on D26 -> Last #5 on D19)
+const int LED_PINS[5] = {26, 23, 22, 21, 19};
+
+// 3 IR Parking Spot Sensors (D32, D33, D25)
+const int IR_PINS[3]  = {32, 33, 25};
+
+// --- Thresholds & Timing Settings ---
+const int GATE_CLOSED_ANGLE = 90;
+const int GATE_OPEN_ANGLE   = 0;
+const float TRIGGER_DISTANCE_CM = 12.0;
+
+const unsigned long GATE_HOLD_MS    = 3000;
+const unsigned long LIGHT_HOLD_MS   = 4000;
+const unsigned long LED_STEP_MS     = 150;
+const unsigned long BUZZER_ALERT_MS = 3000; // 3 seconds buzzer duration
+
+Servo gateServo;
+
+// --- Non-Blocking Timers ---
+unsigned long lastUltrasonicCheck = 0;
+const unsigned long ULTRASONIC_INTERVAL = 150;
+
+unsigned long lastIrCheck = 0;
+const unsigned long IR_INTERVAL = 200;
+
+unsigned long lastGasCheck = 0;
+const unsigned long GAS_INTERVAL = 200;
+
+unsigned long lastStatusPrint = 0;
+const unsigned long PRINT_INTERVAL = 700;
+
+unsigned long lastCarDetectedTime = 0;
+unsigned long lastMotionTime = 0;
+unsigned long lastLedStepTime = 0;
+unsigned long buzzerStopTime = 0;
+
+bool isGateOpen = false;
+bool targetLightsOn = false;
+int litCount = 0;
+bool slotOccupied[3] = {false, false, false};
+bool gasDetected = false;
+bool hasBeepedForAlert = false;
+
+float readDistanceCm() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+
+  long duration = pulseIn(ECHO_PIN, HIGH, 25000);
+  if (duration == 0) {
+    return 999.0;
+  }
+  return (duration * 0.0343) / 2.0;
+}
+
+// Updates Red (FULL) and Green (AVAILABLE) LEDs based on the 3 slots
+void updateOccupancyStatusLeds() {
+  bool isGarageFull = (slotOccupied[0] && slotOccupied[1] && slotOccupied[2]);
+  digitalWrite(RED_LED_PIN, isGarageFull ? HIGH : LOW);
+  digitalWrite(GREEN_LED_PIN, isGarageFull ? LOW : HIGH);
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  // Configure 5 Ceiling LEDs
+  for (int i = 0; i < 5; i++) {
+    pinMode(LED_PINS[i], OUTPUT);
+    digitalWrite(LED_PINS[i], LOW);
+  }
+
+  // Configure Red & Green Garage Status LEDs
+  pinMode(RED_LED_PIN, OUTPUT);
+  pinMode(GREEN_LED_PIN, OUTPUT);
+  digitalWrite(RED_LED_PIN, LOW);
+  digitalWrite(GREEN_LED_PIN, HIGH); // Starts Green (all 3 spots empty)
+
+  // Configure 3 IR Sensors
+  for (int i = 0; i < 3; i++) {
+    pinMode(IR_PINS[i], INPUT);
+  }
+
+  pinMode(PIR_PIN, INPUT);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  pinMode(GAS_D0_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+  digitalWrite(BUZZER_PIN, LOW);
+
+  ESP32PWM::allocateTimer(0);
+  gateServo.setPeriodHertz(50);
+  gateServo.attach(SERVO_PIN, 500, 2400);
+  gateServo.write(GATE_CLOSED_ANGLE);
+
+  // Short boot buzzer test (verifies D18 wiring immediately)
+  digitalWrite(BUZZER_PIN, HIGH);
+  delay(150);
+  digitalWrite(BUZZER_PIN, LOW);
+
+  Serial.println("=== Complete Smart Garage System (With Red/Green Status LEDs) Ready ===");
+}
+
+void loop() {
+  unsigned long currentMillis = millis();
+
+  // 1. Check PIR Motion Sensor -> Sequential Lighting (Last to First)
+  int motionState = digitalRead(PIR_PIN);
+  if (motionState == HIGH) {
+    lastMotionTime = currentMillis;
+    if (!targetLightsOn) {
+      targetLightsOn = true;
+      Serial.println(">> [PIR] Motion Detected -> Lighting Ceiling LEDs (Last to First)");
+    }
+  }
+
+  if (targetLightsOn && (currentMillis - lastMotionTime >= LIGHT_HOLD_MS)) {
+    targetLightsOn = false;
+    Serial.println(">> [PIR] Area Still -> Turning Ceiling LEDs OFF");
+  }
+
+  if (currentMillis - lastLedStepTime >= LED_STEP_MS) {
+    lastLedStepTime = currentMillis;
+    if (targetLightsOn && litCount < 5) {
+      digitalWrite(LED_PINS[4 - litCount], HIGH);
+      litCount++;
+    } else if (!targetLightsOn && litCount > 0) {
+      litCount--;
+      digitalWrite(LED_PINS[4 - litCount], LOW);
+    }
+  }
+
+  // 2. Check 3 IR Parking Sensors -> Update Slot State & Red/Green LEDs
+  if (currentMillis - lastIrCheck >= IR_INTERVAL) {
+    lastIrCheck = currentMillis;
+    for (int i = 0; i < 3; i++) {
+      bool detected = (digitalRead(IR_PINS[i]) == LOW);
+      if (detected != slotOccupied[i]) {
+        slotOccupied[i] = detected;
+        Serial.print(">> [PARKING] Slot ");
+        Serial.print(i + 1);
+        Serial.println(detected ? " OCCUPIED" : " EMPTY");
+      }
+    }
+    updateOccupancyStatusLeds();
+  }
+
+  // 3. Check MH-MQ Gas Sensor on D0 -> Single 3-Second Buzzer Beep
+  if (currentMillis - lastGasCheck >= GAS_INTERVAL) {
+    lastGasCheck = currentMillis;
+    bool alertNow = (digitalRead(GAS_D0_PIN) == GAS_TRIGGER_STATE);
+
+    if (alertNow && !gasDetected) {
+      Serial.println(">> [ALERT] GAS DETECTED! Beeping for 3 seconds");
+    } else if (!alertNow && gasDetected) {
+      Serial.println(">> [SAFE] Air Clear. Alarm Reset");
+    }
+    gasDetected = alertNow;
+  }
+
+  if (gasDetected && !hasBeepedForAlert) {
+    digitalWrite(BUZZER_PIN, HIGH);
+    buzzerStopTime = currentMillis + BUZZER_ALERT_MS;
+    hasBeepedForAlert = true;
+  }
+
+  if (hasBeepedForAlert && currentMillis >= buzzerStopTime) {
+    digitalWrite(BUZZER_PIN, LOW);
+  }
+
+  if (!gasDetected) {
+    hasBeepedForAlert = false;
+    digitalWrite(BUZZER_PIN, LOW);
+  }
+
+  // 4. Check Ultrasonic Sensor -> Gate Servo
+  static float lastDistance = 999.0;
+  if (currentMillis - lastUltrasonicCheck >= ULTRASONIC_INTERVAL) {
+    lastUltrasonicCheck = currentMillis;
+    lastDistance = readDistanceCm();
+
+    if (lastDistance > 0 && lastDistance <= TRIGGER_DISTANCE_CM) {
+      lastCarDetectedTime = currentMillis;
+      if (!isGateOpen) {
+        gateServo.write(GATE_OPEN_ANGLE);
+        isGateOpen = true;
+        Serial.println(">> [GATE] Car Detected -> Opening Gate UPWARD");
+      }
+    }
+  }
+
+  if (isGateOpen && (currentMillis - lastCarDetectedTime >= GATE_HOLD_MS)) {
+    gateServo.write(GATE_CLOSED_ANGLE);
+    isGateOpen = false;
+    Serial.println(">> [GATE] Clear -> Closing Gate");
+  }
+
+  // 5. Periodic Live Summary Print
+  if (currentMillis - lastStatusPrint >= PRINT_INTERVAL) {
+    lastStatusPrint = currentMillis;
+    bool isFull = (slotOccupied[0] && slotOccupied[1] && slotOccupied[2]);
+    Serial.print("Dist: ");
+    Serial.print(lastDistance, 1);
+    Serial.print("cm | Gate: ");
+    Serial.print(isGateOpen ? "OPEN" : "CLOSED");
+    Serial.print(" | Gas: ");
+    Serial.print(gasDetected ? "DANGER" : "CLEAN");
+    Serial.print(" | Slots: [");
+    Serial.print(slotOccupied[0] ? "1" : "0");
+    Serial.print(",");
+    Serial.print(slotOccupied[1] ? "1" : "0");
+    Serial.print(",");
+    Serial.print(slotOccupied[2] ? "1" : "0");
+    Serial.print("] (");
+    Serial.print(isFull ? "FULL-RED" : "OPEN-GREEN");
+    Serial.print(") | Ceiling LEDs: ");
+    Serial.print(litCount);
+    Serial.println("/5");
+  }
+}

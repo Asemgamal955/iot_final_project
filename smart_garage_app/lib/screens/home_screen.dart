@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/auth_service.dart';
+import '../services/garage_service.dart';
 import '../theme.dart';
 import 'dashboard_screen.dart';
 import 'controls_screen.dart';
@@ -15,6 +18,34 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
+  bool _gasAlert = false;
+  StreamSubscription<Object?>? _gasSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _gasSubscription = GarageService.instance
+        .watch('devices/safety_module/sensors/fireAlert')
+        .listen((value) {
+      if (!mounted || value is! bool) return;
+      final newlyDetected = value && !_gasAlert;
+      setState(() => _gasAlert = value);
+      if (newlyDetected && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        // Android's Flutter SystemSoundType.alert is not implemented, so play
+        // the device's notification tone through the Android platform channel.
+        const MethodChannel('smart_garage/alerts').invokeMethod<void>('playGasAlert')
+            .catchError((Object _) {});
+      }
+    }, onError: (_) {
+      // An unavailable connection must not be treated as an all-clear.
+    });
+  }
+
+  @override
+  void dispose() {
+    _gasSubscription?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +111,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: pages[index],
+      body: Column(children: [
+        if (_gasAlert)
+          Container(
+            width: double.infinity,
+            color: cs.errorContainer,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(children: [
+              Icon(Icons.warning_amber_rounded, color: cs.onErrorContainer),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Gas or smoke detected — check the garage!',
+                  style: TextStyle(color: cs.onErrorContainer, fontWeight: FontWeight.bold))),
+            ]),
+          ),
+        Expanded(child: pages[index]),
+      ]),
       // NavigationBar needs at least 2 destinations, so normal users (1 page) get no bar
       bottomNavigationBar: destinations.length > 1
           ? NavigationBar(

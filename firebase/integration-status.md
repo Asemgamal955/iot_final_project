@@ -9,12 +9,9 @@ replace the configuration. Flutter Doctor cannot find an Android SDK. Install
 and configure it, then run the app and verify login and live reads. The web
 target has not been registered or configured with Firebase.
 
-The deployed rules allow the existing test account to read only. Client writes,
-including commands and settings, are disabled. The controls in this source are
-intentionally disabled until the hardware teammate implements expiring commands,
-obstruction checks, local alarm priority and a separate device identity. The
-optional history, schedules and roles are not integrated; do not treat their
-simulated implementations as real functionality.
+The deployed rules allow the device and selected admin writes, including sensor
+history and daily light schedules. The rules passed local emulator tests. The app and firmware contain these features, but the
+firmware must be uploaded and the full integration tested on real hardware.
 
 Hardware teammate: agree on the contract in `database-design.md` before coding.
 Use authenticated device access, server timestamps in milliseconds, and

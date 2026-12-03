@@ -26,18 +26,18 @@ to manage the backend; GitHub access alone does not grant it.
 
 - `smart_garage_app/`: active Flutter project. Make app changes here.
 - `flutter_work/`: earlier source snapshot retained for reference.
-- `firebase/`: database design, current rules, draft rules and integration notes.
+- `firebase/`: database design, prepared rules and integration notes.
+- `hardware/smart_garage/`: modified ESP32 sketch and setup instructions.
 - `Fall_2026_IoT_Final_Project_Requirements.pdf`: course requirements.
 
 ## Current status
 
-The Android app contains Firebase login and database read code, but has not yet
-been tested end to end. The deployed database rules permit the current test
-account to read and deny client writes. The app currently shows the dashboard;
-admin roles and device controls are not configured. `simulation` data is only
-test data. ESP32 firmware, device authentication, safe gate commands and
-tested write rules are still needed. Review `firebase/integration-status.md`
-and `firebase/database-design.md` with the hardware teammate before integration.
+The Android app and ESP32 firmware have been prepared for Firebase integration,
+but have not been tested together on real hardware. The deployed rules allow the
+device to write sensor data and the admin to use selected controls. The rules
+for sensor history and schedules passed local emulator tests and are deployed.
+`simulation` is test data.
+See `hardware/smart_garage/README.md` before uploading or testing the firmware.
 
 Do not commit passwords, ESP32 credentials, service-account keys, signing keys,
 or `.env` files. Share any test credentials privately outside the repository.

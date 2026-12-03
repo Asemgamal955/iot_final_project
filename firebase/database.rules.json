@@ -2,11 +2,151 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "pushTokens": {
+      "$uid": {
+        "$key": {
+          ".read": "auth != null && auth.uid === $uid && (auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' || auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2')",
+          ".write": "auth != null && auth.uid === $uid && (auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' || auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2') && (!newData.exists() || (newData.isString() && newData.val().length > 0 && newData.val().length <= 4096))"
+        }
+      }
+    },
     "devices": {
-      ".read": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43'"
+      ".read": "auth != null && (auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' || auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2' || auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43')",
+      "slots_module": {
+        "sensors": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && newData.exists()",
+          ".validate": "newData.hasChildren(['slot1', 'slot2', 'slot3'])",
+          "slot1": { ".validate": "newData.isBoolean()" },
+          "slot2": { ".validate": "newData.isBoolean()" },
+          "slot3": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        },
+        "status": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && newData.exists()",
+          ".validate": "newData.hasChild('lastSeen')",
+          "lastSeen": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      },
+      "gate_module": {
+        "settings": {
+          "detectDistance": {
+            ".write": "auth != null && auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2' && newData.isNumber() && newData.val() >= 3 && newData.val() <= 100"
+          }
+        },
+        "commands": {
+          "manualRequest": {
+            ".write": "auth != null && auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2' && newData.exists()",
+            ".validate": "newData.hasChildren(['id', 'action', 'expiresAt']) && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 15000",
+            "id": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+            "action": { ".validate": "newData.val() === 'OPEN' || newData.val() === 'CLOSE'" },
+            "expiresAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          },
+          "openRequest": {
+            ".write": "auth != null && auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2' && newData.exists()",
+            ".validate": "newData.hasChildren(['id', 'expiresAt']) && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 15000",
+            "id": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+            "expiresAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "sensors": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && newData.exists()",
+          ".validate": "newData.hasChild('distanceValid') && (newData.child('distanceValid').val() === true ? newData.child('distance').isNumber() : !newData.hasChild('distance'))",
+          "distanceValid": { ".validate": "newData.isBoolean()" },
+          "distance": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500" },
+          "$other": { ".validate": false }
+        },
+        "status": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && newData.exists()",
+          ".validate": "newData.hasChildren(['lastSeen', 'position']) && ((!newData.hasChild('lastCommandId') && !newData.hasChild('lastCommandResult')) || (newData.hasChild('lastCommandId') && newData.hasChild('lastCommandResult'))) ",
+          "lastSeen": { ".validate": "newData.isNumber()" },
+          "position": { ".validate": "newData.val() === 'open' || newData.val() === 'closed'" },
+          "manualHold": { ".validate": "newData.isBoolean()" },
+          "lastCommandId": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+          "lastCommandResult": { ".validate": "newData.val() === 'opened' || newData.val() === 'closed' || newData.val() === 'blocked' || newData.val() === 'storage_error'" },
+          "$other": { ".validate": false }
+        }
+      },
+      "safety_module": {
+        "sensors": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && newData.exists()",
+          ".validate": "newData.hasChild('fireAlert')",
+          "fireAlert": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        },
+        "status": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && newData.exists()",
+          ".validate": "newData.hasChild('lastSeen')",
+          "lastSeen": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      },
+      "temperature_module": {
+        "settings": {
+          "thresholdC": {
+            ".write": "auth != null && auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2' && newData.isNumber() && newData.val() >= 30 && newData.val() <= 100"
+          }
+        },
+        "status": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && newData.exists()",
+          ".validate": "newData.hasChildren(['lastSeen', 'valid', 'high']) && (newData.child('valid').val() === true ? newData.child('temperatureC').isNumber() : (!newData.hasChild('temperatureC') && newData.child('high').val() === false))",
+          "lastSeen": { ".validate": "newData.isNumber()" },
+          "valid": { ".validate": "newData.isBoolean()" },
+          "high": { ".validate": "newData.isBoolean()" },
+          "temperatureC": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 150" },
+          "$other": { ".validate": false }
+        }
+      },
+      "lighting_module": {
+        "status": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && newData.exists()",
+          ".validate": "newData.hasChildren(['lastSeen', 'lightOn'])",
+          "lastSeen": { ".validate": "newData.isNumber()" },
+          "lightOn": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        },
+        "commands": {
+          "light": {
+            ".write": "auth != null && auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2' && newData.isBoolean()"
+          }
+        }
+      }
+    },
+    "history": {
+      "samples": {
+        ".read": "auth != null && auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2'",
+        "$slot": {
+          ".write": "auth != null && auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43' && $slot.matches(/^([0-9]|[1-9][0-9]|1[01][0-9])$/) && newData.exists()",
+          ".validate": "newData.hasChildren(['time', 'slot1', 'slot2', 'slot3', 'motion', 'gas', 'lightOn', 'gateOpen'])",
+          "time": { ".validate": "newData.isNumber() && newData.val() <= now + 1000 && newData.val() >= now - 5000" },
+          "slot1": { ".validate": "newData.isBoolean()" },
+          "slot2": { ".validate": "newData.isBoolean()" },
+          "slot3": { ".validate": "newData.isBoolean()" },
+          "motion": { ".validate": "newData.isBoolean()" },
+          "gas": { ".validate": "newData.isBoolean()" },
+          "lightOn": { ".validate": "newData.isBoolean()" },
+          "gateOpen": { ".validate": "newData.isBoolean()" },
+          "distance": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500" },
+          "temperatureC": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 150" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "schedules": {
+      "lights": {
+        ".read": "auth != null && (auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2' || auth.uid === 'SchIg3Ta3CYy8cBC31TTDSa3WC43')",
+        ".write": "auth != null && auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2' && newData.exists()",
+        ".validate": "newData.hasChildren(['enabled', 'startMinute', 'endMinute']) && newData.child('startMinute').val() !== newData.child('endMinute').val()",
+        "enabled": { ".validate": "newData.isBoolean()" },
+        "startMinute": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1440 && newData.val() % 1 === 0" },
+        "endMinute": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1440 && newData.val() % 1 === 0" },
+        "$other": { ".validate": false }
+      }
     },
     "simulation": {
-      ".read": "auth != null && auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43'"
+      ".read": "auth != null && (auth.uid === 'Rt7qfJmcigcu983BbGayPwzhHD43' || auth.uid === 'VNNMaIoHyVejWzGaBXghWXQO2Zy2')"
     }
   }
 }
