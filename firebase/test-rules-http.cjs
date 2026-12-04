@@ -42,6 +42,8 @@ async function main() {
   await check('device threshold change', 'device', 'PUT', 'devices/gate_module/settings/detectDistance', 20, false);
   await check('device gas alert', 'device', 'PUT', 'devices/safety_module/sensors', {fireAlert:true}, true);
   await check('device light status', 'device', 'PUT', 'devices/lighting_module/status', {lightOn:true,lastSeen:{'.sv':'timestamp'}}, true);
+  await check('device publishes motion', 'device', 'PUT', 'devices/lighting_module/status', {lightOn:true,motion:true,lastSeen:{'.sv':'timestamp'}}, true);
+  await check('invalid motion rejected', 'device', 'PUT', 'devices/lighting_module/status', {lightOn:true,motion:'yes',lastSeen:{'.sv':'timestamp'}}, false);
   await check('device temperature status', 'device', 'PUT', 'devices/temperature_module/status', {valid:true,high:false,temperatureC:32.5,lastSeen:{'.sv':'timestamp'}}, true);
   await check('invalid temperature status', 'device', 'PUT', 'devices/temperature_module/status', {valid:true,high:false,lastSeen:{'.sv':'timestamp'}}, false);
   await check('admin sets temperature threshold', 'admin', 'PUT', 'devices/temperature_module/settings/thresholdC', 50, true);

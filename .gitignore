@@ -40,3 +40,6 @@ Thumbs.db
 *service-account*.json
 *serviceAccount*.json
 /hardware/smart_garage/config.h
+
+# Local project documentation PDF.
+/Smart Parking IoT System Documentation.pdf

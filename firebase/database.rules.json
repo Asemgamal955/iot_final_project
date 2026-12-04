@@ -105,6 +105,7 @@
           ".validate": "newData.hasChildren(['lastSeen', 'lightOn'])",
           "lastSeen": { ".validate": "newData.isNumber()" },
           "lightOn": { ".validate": "newData.isBoolean()" },
+          "motion": { ".validate": "newData.isBoolean()" },
           "$other": { ".validate": false }
         },
         "commands": {

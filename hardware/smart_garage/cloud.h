@@ -123,7 +123,10 @@ static bool publishSnapshot(const GarageSnapshot &snapshot) {
         status["lastCommandResult"] = results[snapshot.gateRequestResult];
       }
     }
-    if (i == 3) status["lightOn"] = snapshot.lightsOn;
+    if (i == 3) {
+      status["lightOn"] = snapshot.lightsOn;
+      status["motion"] = snapshot.motion;
+    }
     ok &= putDocument(String("/devices/") + modules[i] + "/status", status);
   }
   JsonDocument temperatureStatus;

@@ -163,6 +163,11 @@ class DashboardScreen extends StatelessWidget {
           builder: (v) => Text('Commanded position: $v')),
       ),
       SectionCard(
+        title: 'Motion', icon: Icons.directions_walk,
+        child: LiveValue(path: 'devices/lighting_module/status/motion',
+          builder: (v) => Text(v is! bool ? 'Motion unavailable' : v ? 'Motion detected' : 'No motion')),
+      ),
+      SectionCard(
         title: 'Lighting', icon: Icons.lightbulb,
         child: LiveValue(path: 'devices/lighting_module/status/lightOn',
           builder: (v) => Text(v == true ? 'On' : 'Off')),
